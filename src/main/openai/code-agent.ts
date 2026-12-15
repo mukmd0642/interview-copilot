@@ -23,6 +23,7 @@
 // The controller owns screen capture (desktopCapturer) + IPC; the agent owns
 // the model conversation and tool logic only.
 
+import { firstToolCall, toResponsesInput, toResponsesTools, type ChatMessage, type ToolCall } from './responses-format.js';
 import { log, q } from '../log.js';
 import * as auth from '../auth.js';
 import type {
@@ -55,28 +56,13 @@ const MAX_CALL_RETRIES = 2;
 // request_view / ask_user / provide_solution loop). That rules out text-only
 // or vision-only variants.
 //
-// Default gpt-5 — multimodal + tools + strong coding with high reasoning.
-// To try a coding-specialised model (e.g. a GPT-5-Codex variant) just change
-// this string, provided it accepts image_url input and tool_choice on the
-// chat-completions API. Overridable via env for quick A/B without a rebuild.
-const CODING_MODEL = process.env['IC_CODING_MODEL'] || 'gpt-5';
-
-interface ChatMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool';
-  content: string | ContentPart[];
-  tool_calls?: ToolCall[];
-  tool_call_id?: string;
-}
-interface ContentPart {
-  type: 'text' | 'image_url';
-  text?: string;
-  image_url?: { url: string; detail?: 'high' | 'low' | 'auto' };
-}
-interface ToolCall {
-  id: string;
-  type: 'function';
-  function: { name: string; arguments: string };
-}
+// gpt-6.2-sol is OpenAI's listed replacement for gpt-5 (shut down Dec 11,
+// 2026). Any substitute must accept image input and function tools on the
+// Responses API. Overridable via env for quick A/B without a rebuild.
+export const CODING_MODEL = process.env['IC_CODING_MODEL'] || 'gpt-6.2-sol';
+// Lowest effort gpt-6.2-sol accepts: it rejects 'none', and 'minimal' is not
+// documented for it.
+export const CODING_FAST_EFFORT = 'low';
 
 type StepSink = (step: CodingStep) => void;
 
@@ -457,14 +443,16 @@ export class CodeAgent {
 
     const payload = {
       model: CODING_MODEL,
-      reasoning_effort: this.effort === 'careful' ? 'high' : 'minimal',
-      messages: this.messages,
-      tools: this.taskType === 'review' ? REVIEW_TOOLS : SOLVE_TOOLS,
+      reasoning: { effort: this.effort === 'careful' ? 'high' : CODING_FAST_EFFORT },
+      // Responses stores conversations by default; these contain screenshots.
+      store: false,
+      input: toResponsesInput(this.messages),
+      tools: toResponsesTools(this.taskType === 'review' ? REVIEW_TOOLS : SOLVE_TOOLS),
       // Force a tool every turn for a predictable state machine. When the
       // candidate forced a finish, pin it to the terminal tool (provide_solution
       // / provide_review) so it can't ask for more.
       tool_choice: forceSolution
-        ? { type: 'function', function: { name: this.finalToolName() } }
+        ? { type: 'function', name: this.finalToolName() }
         : 'required',
     };
     const body = JSON.stringify(payload);
@@ -478,7 +466,7 @@ export class CodeAgent {
       this.abort = new AbortController();
       let resp: Awaited<ReturnType<typeof fetch>>;
       try {
-        resp = await fetch('https://api.openai.com/v1/chat/completions', {
+        resp = await fetch('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
           body,
@@ -493,11 +481,7 @@ export class CodeAgent {
       }
 
       if (resp.ok) {
-        const json = (await resp.json()) as {
-          choices?: Array<{ message?: { tool_calls?: ToolCall[] } }>;
-        };
-        const calls = json.choices?.[0]?.message?.tool_calls;
-        return calls && calls.length > 0 ? calls[0]! : null;
+        return firstToolCall(await resp.json());
       }
 
       const bodyText = await resp.text().catch(() => '');

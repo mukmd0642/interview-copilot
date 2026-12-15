@@ -54,6 +54,18 @@ interface ContextTurn {
 // hallucinations like "you", "okay"), but 1 for question-shaped text so
 // "Why MongoDB?" / "Scale?" / "Tradeoffs?" stop being silently swallowed.
 
+// ── Models ────────────────────────────────────────────────────────────────
+//
+// gpt-5 / gpt-5-mini were deprecated (shutdown Dec 11, 2026). Replacements
+// per OpenAI's deprecations page. Neither replacement documents the old
+// 'minimal' reasoning effort, so each uses its lowest documented value:
+//   • gpt-6.2-sol rejects 'none'; lowest accepted is 'low'.
+//   • gpt-6.1-terra accepts 'none'.
+const ANSWER_MODEL = 'gpt-6.2-sol';
+const ANSWER_REASONING_EFFORT = 'low';
+const AUX_MODEL = 'gpt-6.1-terra';   // summary + key-point extraction
+const AUX_REASONING_EFFORT = 'none';
+
 const MAX_CONTEXT = 30;             // turns kept; only the last 6 enter the prompt
 const SETTLE_QUESTION_MS = 800;     // question-shaped utterances — fire fast
 const SETTLE_AMBIGUOUS_MS = 1500;   // non-question-shaped — wait a bit longer for more text
@@ -360,12 +372,11 @@ export class InterviewEngine {
 
     try {
       if (signal.aborted) return;
-      this.log(`generateAnswer START gpt-5 q=${q(question, 160)}`);
+      this.log(`generateAnswer START ${ANSWER_MODEL} q=${q(question, 160)}`);
       this.events.onAnswerChunk('', false); // START → renderer clears
 
-      // reasoning_effort=minimal: gpt-5 with default reasoning takes 10-20+ s
-      // before first token. Live captions can't wait that long. Minimal
-      // makes it emit nearly immediately while preserving answer quality.
+      // Lowest reasoning effort the model accepts: default (medium) reasoning
+      // delays the first token by many seconds, and live answers can't wait.
       await this.stream(
         this.buildAnswerMessages(question),
         (chunk) => {
@@ -377,7 +388,7 @@ export class InterviewEngine {
           acc.push(chunk);
           this.events.onAnswerChunk(chunk, false);
         },
-        { model: 'gpt-5', maxTokens: 5000, reasoningEffort: 'minimal', signal }
+        { model: ANSWER_MODEL, maxTokens: 5000, reasoningEffort: ANSWER_REASONING_EFFORT, signal }
       );
 
       if (signal.aborted) {
@@ -414,7 +425,7 @@ export class InterviewEngine {
   // ── Prompt assembly ────────────────────────────────────────────────────
   //
   // The system prompt below is the product. It's been tuned through real
-  // interview use to push gpt-5 toward narrative, scenario-specific answers
+  // interview use to push the answer model toward narrative, scenario-specific answers
   // rather than the generic resume-summary tone the model defaults to.
   // Kept verbatim from the C# build so behaviour is comparable.
 
@@ -570,7 +581,7 @@ export class InterviewEngine {
           { role: 'user', content: snap },
         ],
         (chunk) => result.push(chunk),
-        { model: 'gpt-5-mini', maxTokens: 5000, reasoningEffort: 'minimal' }
+        { model: AUX_MODEL, maxTokens: 5000, reasoningEffort: AUX_REASONING_EFFORT }
       );
       const s = result.join('').trim();
       if (s) {
@@ -591,7 +602,7 @@ export class InterviewEngine {
           { role: 'user',   content: `Interviewer said: "${text}"\n\nExtract key points: topics raised, requirements mentioned, constraints, preferences, names. Short phrases only. Empty array if nothing notable.\nReturn only valid JSON: {"keyPoints": []}` },
         ],
         (chunk) => out.push(chunk),
-        { model: 'gpt-5-mini', maxTokens: 300, reasoningEffort: 'minimal' }
+        { model: AUX_MODEL, maxTokens: 300, reasoningEffort: AUX_REASONING_EFFORT }
       );
       const points = this.parseKeyPoints(out.join(''));
       if (points.length > 0) this.interviewerKeyPoints.push(...points);
@@ -609,7 +620,7 @@ export class InterviewEngine {
           { role: 'user',   content: `Candidate said: "${text}"\n\nExtract key points the candidate revealed about themselves: names, technologies, companies, projects, numbers, claims, decisions. Short phrases only. Empty array if nothing notable.\nReturn only valid JSON: {"keyPoints": []}` },
         ],
         (chunk) => out.push(chunk),
-        { model: 'gpt-5-mini', maxTokens: 300, reasoningEffort: 'minimal' }
+        { model: AUX_MODEL, maxTokens: 300, reasoningEffort: AUX_REASONING_EFFORT }
       );
       const points = this.parseKeyPoints(out.join(''));
       if (points.length > 0) {
@@ -650,7 +661,7 @@ export class InterviewEngine {
   private async stream(
     messages: Array<{ role: string; content: string }>,
     onChunk: (text: string) => void,
-    opts: { model: string; maxTokens: number; reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high'; signal?: AbortSignal }
+    opts: { model: string; maxTokens: number; reasoningEffort?: 'none' | 'minimal' | 'low' | 'medium' | 'high'; signal?: AbortSignal }
   ): Promise<void> {
     const payload: Record<string, unknown> = {
       model: opts.model,

@@ -82,7 +82,7 @@ export interface WindowBounds {
 }
 
 /**
- * Answer style controls how gpt-5 formats suggested answers.
+ * Answer style controls how the answer model formats suggested answers.
  *
  *   'informal' (default) — flowing spoken-prose, conversational tone with
  *     contractions, bullets only for genuine lists. Matches the WinForms

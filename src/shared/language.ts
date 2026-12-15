@@ -17,7 +17,7 @@ const TABLE: Record<Language, LangInfo> = {
   'es':    { apiCode: 'es', shortLabel: 'ES',  promptName: 'Spanish' },
   // OpenAI's transcription endpoint takes ISO-639-1 — there's no separate
   // pt-BR vs pt-PT hint. Send the generic 'pt' and rely on the prompt name
-  // ("Brazilian Portuguese") to bias gpt-5 toward the right dialect for
+  // ("Brazilian Portuguese") to bias the model toward the right dialect for
   // answer generation.
   'pt-BR': { apiCode: 'pt', shortLabel: 'PT',  promptName: 'Brazilian Portuguese' },
 };

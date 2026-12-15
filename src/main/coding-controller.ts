@@ -8,7 +8,7 @@ import type { BrowserWindow } from 'electron';
 import { log, q } from './log.js';
 import * as auth from './auth.js';
 import { capturePrimaryScreen, displayCount } from './screen-capture.js';
-import { CodeAgent } from './openai/code-agent.js';
+import { CodeAgent, CODING_FAST_EFFORT, CODING_MODEL } from './openai/code-agent.js';
 import { transcriptionController } from './transcription-controller.js';
 import * as settings from './settings.js';
 import {
@@ -104,8 +104,8 @@ class CodingController {
       const key = auth.apiKey();
       if (!key) { this.emit({ kind: 'verify', index: p.index, ok: false, message: 'Not signed in.' }); return; }
       const payload = {
-        model: process.env['IC_CODING_MODEL'] || 'gpt-5',
-        reasoning_effort: 'minimal',
+        model: CODING_MODEL,
+        reasoning_effort: CODING_FAST_EFFORT,
         messages: [
           { role: 'system', content: 'You verify whether a candidate correctly applied ONE code edit, by looking at a screenshot of their editor. Reply in ONE line: begin with "CORRECT" if the intended change is present and right, or "NEEDS_FIX" if it is missing or wrong — then a brief note (<=20 words). Be lenient about whitespace/formatting; judge whether the intended change is there.' },
           { role: 'user', content: [
@@ -164,8 +164,8 @@ class CodingController {
       if (!key) return;
       const ctx = this.lastResult ? `The candidate is working on:\n"""${this.lastResult}"""\n\n` : '';
       const payload = {
-        model: process.env['IC_CODING_MODEL'] || 'gpt-5',
-        reasoning_effort: 'minimal',
+        model: CODING_MODEL,
+        reasoning_effort: CODING_FAST_EFFORT,
         messages: [
           { role: 'system', content: 'You help a candidate during a LIVE coding interview answer the interviewer\'s spoken questions. Reply with a concise, confident spoken answer (2-4 sentences, ~40-70 words) the candidate can say out loud. Be technically precise and specific to the code/approach in context. No preamble, no "great question".' },
           { role: 'user', content: `${ctx}The interviewer just asked: "${question}"` },
