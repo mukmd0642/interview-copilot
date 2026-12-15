@@ -22,11 +22,11 @@ npm run build:win      # NSIS installer + portable .exe  → dist/
 npm run build:mac      # DMG (run ON a Mac for signing)
 ```
 
-- **Login:** auth against `career-forge-web.vercel.app`; the OpenAI API key is fetched server-side and **held in the main process only** (never sent to the renderer).
+- **Login:** auth against `career.forgesofthub.com`; the OpenAI API key is fetched server-side and **held in the main process only** (never sent to the renderer).
 - **Logs:** `%APPDATA%\interview-copilot\app.log` (Win) / `~/Library/Application Support/interview-copilot/app.log` (Mac). Renderer errors are forwarded there too (category `renderer/*`).
 - **Settings:** `%APPDATA%\interview-copilot\settings.json`.
 - **QA flag:** `IC_DISABLE_CONTENT_PROTECTION=1 npm run dev` boots with stealth OFF so the window can be screenshotted. Env-gated, dev only.
-- **Model override:** `IC_CODING_MODEL=<model>` swaps the coding agent's model (default `gpt-5`; must support vision + tool-calling).
+- **Model override:** `IC_CODING_MODEL=<model>` swaps the coding agent's model (default `gpt-6.2-sol`; must support vision + tool-calling on the Responses API).
 - **Proxy:** auto-detected from `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` (upper- or lower-case). When set, ALL traffic routes through it — `fetch` (auth, coding agent, answer engine, goal transcription) via an undici global dispatcher, the realtime WebSockets via a `ws` agent, and the embedded browser via Chromium's `--proxy-server`. http(s) CONNECT proxies only (socks is logged + ignored for API traffic); embedded `user:pass@` auth works on all three. No var set = direct connections (unchanged). See `src/main/proxy.ts`. To inspect traffic through mitmproxy/Burp/Charles, also set `NODE_EXTRA_CA_CERTS=<ca.pem>` so Node trusts the interceptor's cert.
 
 ## ⚠️ Dev gotcha that cost hours — read this

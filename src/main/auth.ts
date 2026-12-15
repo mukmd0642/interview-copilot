@@ -2,8 +2,17 @@ import { log, q } from './log.js';
 import type { LoginRequest, LoginError, LoginResult } from '../shared/ipc.js';
 
 // The backend that issues bearer tokens and hands out the OpenAI API key.
-// Set INTERVIEW_COPILOT_AUTH_URL in dev to point at a local instance.
-const BASE_URL = process.env.INTERVIEW_COPILOT_AUTH_URL ?? 'https://career-forge-web.vercel.app';
+// Resolution order:
+//   1. INTERVIEW_COPILOT_AUTH_URL env var at launch (runtime override, e.g.
+//      to point a packaged build at a local backend).
+//   2. INTERVIEW_COPILOT_AUTH_URL from .env, baked in at build time.
+//   3. Hardcoded production default.
+const DEFAULT_AUTH_URL = 'https://career.forgesofthub.com';
+const BASE_URL = (
+  process.env.INTERVIEW_COPILOT_AUTH_URL ||
+  import.meta.env.INTERVIEW_COPILOT_AUTH_URL ||
+  DEFAULT_AUTH_URL
+).replace(/\/+$/, '');
 
 const TIMEOUT_MS = 15_000;
 

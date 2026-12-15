@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   main: {
+    // Which .env variables get inlined into the main bundle as
+    // import.meta.env.*. INTERVIEW_COPILOT_ lets .env use the same name as
+    // the runtime override (INTERVIEW_COPILOT_AUTH_URL).
+    envPrefix: ['MAIN_VITE_', 'INTERVIEW_COPILOT_'],
     build: {
       outDir: 'out/main',
       lib: { entry: resolve(__dirname, 'src/main/index.ts') },
