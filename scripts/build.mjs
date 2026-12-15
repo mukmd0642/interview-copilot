@@ -30,13 +30,17 @@
  */
 
 import { execSync } from 'node:child_process';
-import { existsSync, rmSync, statSync, readdirSync } from 'node:fs';
+import { existsSync, realpathSync, rmSync, statSync, readdirSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const ROOT = resolve(__dirname, '..');
+// Canonical path casing matters on Windows: started from `c:\` instead of
+// `C:\` (VS Code terminals do this), Vite bundles some modules twice, once per
+// spelling. Duplicated state breaks the app, e.g. login is stored in one copy
+// of auth.ts and read from the other.
+const ROOT = realpathSync.native(resolve(__dirname, '..'));
 
 // ── Args ────────────────────────────────────────────────────────────────
 const args = new Set(process.argv.slice(2));
